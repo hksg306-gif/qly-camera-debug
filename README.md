@@ -41,6 +41,14 @@ Agent 型（单个 AI 专家）
 - 人脸/车牌抓拍怎么对接 GA/T 1400 视图库？字段映射和时间戳(北京时间)坑怎么避？
 - 怎么对摄像头做国标语音对讲/喊话？海康/大华/宇视跨网差异和 137 通道编码怎么配？
 
+## 在其他 AI 平台使用
+本包是**平台无关的知识资产**，`plugin.json` 只是 WorkBuddy/CodeBuddy 的安装元数据，核心内容任何 AI 都能用：
+
+- **任意 AI 对话（Claude / GPT / Gemini / 元宝等）**：把 `agents/` 下的专家定义全文粘贴进系统提示或对话开头，即可获得「摄像头调试工程师」人设，再按需把 `skills/<技能名>/references/*.md` 的内容贴入上下文。
+- **Claude Code / 支持 Agent Skills 的工具**：`skills/<技能名>/` 采用 `SKILL.md + references/` 结构，与 Anthropic 开放的 Agent Skills 格式基本同构，可直接放入项目的 skills/commands 目录按其规范加载。
+- **不接 AI 纯查阅**：`skills/*/references/` 本身就是一套国标摄像头调试手册（8 大主题），可直接当运维 wiki 使用。
+- **诊断脚本**：`tools/poe_diag.py` 与平台无关，`pip install paramiko` 后在任意终端运行；`dist/diag-tool/index.html` 浏览器打开即用。
+
 ## 头像
 头像由 ImageGen 自动生成（`avatars/expert.jpg`），为「智能设备/摄像头调试工程师」卡通形象，匹配专家身份用途。如需替换：PNG/JPG，512×512，≤500KB。
 
