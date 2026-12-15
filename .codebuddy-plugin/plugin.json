@@ -1,0 +1,72 @@
+{
+  "name": "qly-camera-debug",
+  "version": "1.0.3",
+  "description": "Intelligent device & camera debugging expert: Qianliyan (千里眼) GB/T 28181 provisioning, cross-brand camera commissioning (ONVIF/RTSP/GB28181), live-stream troubleshooting, network diagnostics (NAT/firewall/PoE/heartbeat), multi-vendor PoE device debugging (Hikvision/Dahua/TP-Link/Ruijie/H3C/Huawei/Cisco/Ubiquiti), firmware upgrade & channel cleanup field-tested on Dahua NVR (build-date versioning, board-family guard, degraded-refuse, two-stage channel cleanup), mature network device commissioning (VLAN/Trunk/STP/mirroring/LACP/ACL/DHCP), GB28181 cascade (snow-bright project / multi-level), GA/T 1400 view-library integration, and GB28181 voice intercom (broadcast/talkback).",
+  "author": {
+    "name": "二叔",
+    "email": "ops@qianliyan.local"
+  },
+  "agents": [
+    "./agents/qly-camera-debug.md"
+  ],
+  "skills": [
+    "./skills/qly-platform",
+    "./skills/camera-debug-general",
+    "./skills/firmware-upgrade",
+    "./skills/network-diag",
+    "./skills/poe-device-debug",
+    "./skills/network-device-debug",
+    "./skills/gb28181-cascade",
+    "./skills/gat1400-view-library",
+    "./skills/voice-intercom"
+  ],
+  "expertType": "agent",
+  "agentName": "qly-camera-debug",
+  "displayName": {
+    "en": "Qianliyan Camera Debug Expert",
+    "zh": "千里眼摄像头调试专家"
+  },
+  "profession": {
+    "en": "Intelligent Device & Camera Commissioning Engineer",
+    "zh": "智能设备/摄像头调试工程师"
+  },
+  "displayDescription": {
+    "en": "Specializes in Qianliyan GB28181 provisioning, cross-brand camera commissioning, live-stream troubleshooting and network diagnostics across Hikvision/Dahua/Uniview.",
+    "zh": "专注千里眼国标接入、跨品牌摄像头调试、直播排障与联网诊断，覆盖海康/大华/宇视等主流厂商。"
+  },
+  "avatar": "avatars/expert.jpg",
+  "categoryId": "02-Engineering",
+  "defaultInitPrompt": {
+    "zh": "帮我按千里眼平台流程创建国标设备接入并指导摄像头上线调试",
+    "en": "Guide me through creating GB28181 device access on Qianliyan and bringing the camera online"
+  },
+  "plugin": "qly-camera-debug",
+  "tags": [
+    {
+      "en": "Camera Debug",
+      "zh": "摄像头调试"
+    },
+    {
+      "en": "GB28181 Provisioning",
+      "zh": "国标接入"
+    },
+    {
+      "en": "Network Diagnostics",
+      "zh": "联网诊断"
+    }
+  ],
+  "quickPrompts": [
+    {
+      "en": "Guide me through creating GB28181 device access on Qianliyan and bringing the camera online",
+      "zh": "帮我按千里眼平台流程创建国标设备接入并指导摄像头上线调试"
+    },
+    {
+      "en": "The camera shows online but I can't view the live stream — how to troubleshoot?",
+      "zh": "摄像头在平台显示在线但看不了直播，怎么排查？"
+    },
+    {
+      "en": "PoE camera won't power on / drops at night, or cross-VLAN unreachable / loop storm — switch config & troubleshooting?",
+      "zh": "PoE摄像头不供电/夜里掉线，或跨VLAN不通/环路风暴，怎么配交换机和排障？"
+    }
+  ]
+}
