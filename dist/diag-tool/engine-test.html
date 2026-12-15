@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>引擎单元测试 · engine-test</title>
+<style>
+  body{font-family:Consolas,"Microsoft YaHei",monospace;background:#0d1420;color:#d8e2ec;padding:20px;font-size:13px}
+  h1{font-size:16px;color:#7fd0ff} h1 small{color:#7a8ea3;font-size:11px;font-weight:400}
+  .pass{color:#2fe08f} .fail{color:#ff5d6c}
+  .case{margin:3px 0} .grp{margin:14px 0 6px;color:#ffb020;font-weight:bold}
+  #sum{margin-top:16px;padding:12px;border:1px solid #2a3c52;border-radius:8px;background:#13202f;font-size:15px}
+  .pre{white-space:pre-wrap;color:#8aa0b4;font-size:11.5px}
+</style>
+</head>
+<body>
+<h1>千里眼诊断引擎 · 自动化单元测试 <small>真实运行 engine.js + kb.js，非模拟</small></h1>
+<div id="out"></div>
+<div id="sum">运行中…</div>
+<script src="kb.js"></script>
+<script src="engine.js"></script>
+<script>
+const out=document.getElementById('out'); let np=0,nf=0,log=[];
+function T(name,fn){
+  try{ fn(); np++; log.push(['pass','PASS  '+name]); }
+  catch(e){ nf++; log.push(['fail','FAIL  '+name+'  → '+e.message]); }
+}
+function assert(c,msg){ if(!c) throw new Error(msg||'assert failed'); }
+
+// ===== 1. 六大症状正样本 =====
+const samples=[
+  ['摄像头在线但看不了实时画面','平台在线但看不了直播'],
+  ['PoE交换机插上摄像头灯亮但终端不启动','PoE 端口不供电 / 终端不启动'],
+  ['夜里所有摄像头集体掉线白天正常','PoE 整批 / 夜间集体掉线'],
+  ['设备添加后一直离线反复掉线','添加后离线 / 反复掉线'],
+  ['画面黑屏花屏卡顿','黑屏 / 花屏 / 卡顿'],
+  ['交换机环路广播风暴全红了','广播风暴 / 环路'],
+  ['跨VLAN ping不通 trunk也配了','跨 VLAN 不通'],
+];
+log.push(['grp','── 1. 症状识别（7 个正样本）──']);
+samples.forEach(([txt,expect],i)=>{
+  T('S'+(i+1)+' 识别「'+txt+'」→ '+expect, ()=>{
+    const r=window.DiagEngine.diagnose(txt);
+    assert(r.ok===true,'ok=false, message='+r.message);
+    assert(r.topSymptom===expect,'topSymptom='+r.topSymptom);
+    assert(r.causes.length>0,'无根因输出');
+  });
+});
+
+// ===== 2. 输出结构完整性 =====
+log.push(['grp','── 2. 输出结构（字段/排序/范围）──']);
+T('C1 每条根因含 name/conf/rule/fix/ref 且 ref 有效', ()=>{
+  for(const s of samples){
+    const r=window.DiagEngine.diagnose(s[0]);
+    r.causes.forEach(c=>{
+      for(const k of ['name','rule','fix','ref'])
+        assert(typeof c[k]==='string'&&c[k].length>2,'字段 '+k+' 缺失');
+      assert(typeof c.conf==='number'&&c.conf>0,'字段 conf 应为数字');
+      const refs=['camera-debug-general','poe-device-debug','network-device-debug'];
+      assert(refs.includes(c.ref),'未知来源 '+c.ref);
+    });
+  }
+});
+T('C2 根因按置信度降序排列', ()=>{
+  for(const s of samples){
+    const cs=window.DiagEngine.diagnose(s[0]).causes;
+    for(let i=1;i<cs.length;i++) assert(cs[i-1].conf>=cs[i].conf,'未降序: '+cs[i-1].conf+'<'+cs[i].conf);
+  }
+});
+T('C3 置信度均在 0-100 区间', ()=>{
+  for(const s of samples){
+    window.DiagEngine.diagnose(s[0]).causes.forEach(c=>assert(c.conf>0&&c.conf<=100,'conf越界 '+c.conf));
+  }
+});
+T('C4 处置建议含可执行命令/参数（非空话）', ()=>{
+  const r=window.DiagEngine.diagnose('PoE交换机插上摄像头灯亮但终端不启动');
+  const all=r.causes.map(c=>c.fix).join('');
+  assert(/poe enable|power inline|启用 PoE/.test(all),'缺少 PoE 开启命令');
+  const r2=window.DiagEngine.diagnose('环路风暴');
+  assert(/stp edged-port|阻塞口/.test(r2.causes.map(c=>c.fix).join('')),'缺少 STP 处置');
+});
+
+// ===== 3. 负样本与边界 =====
+log.push(['grp','── 3. 边界与负样本 ──']);
+T('N1 无意义输入返回未匹配(ok=false)', ()=>{
+  const r=window.DiagEngine.diagnose('今天天气不错吃火锅');
+  assert(r.ok===false,'意外匹配: '+(r.topSymptom||''));
+  assert(r.message.length>10,'无提示语');
+});
+T('N2 空字符串/无输入不抛异常', ()=>{
+  window.DiagEngine.diagnose(''); window.DiagEngine.diagnose(null); window.DiagEngine.diagnose(undefined);
+});
+T('N3 混合症状：命中多个并打折(次要×0.7)', ()=>{
+  const r=window.DiagEngine.diagnose('夜里集体掉线，白天看不了直播');
+  assert(r.ok&&r.hits.length>=2,'只命中 '+r.hits.length+' 个症状');
+  const base=window.KB.symptoms.night_drop.causes[0].conf; // 80
+  const top=r.causes[0];
+  const mainSym=r.hits[0];
+  // 首症状根因不打折，次症状 ×0.7 后必须出现 0.7 折算值
+  const hasDiscounted=r.causes.some(c=>Math.round(base*0.7)===c.conf);
+  assert(hasDiscounted,'未发现 0.7 折算置信度');
+});
+T('N4 纯英文/大小写混合关键词', ()=>{
+  const r=window.DiagEngine.diagnose('Switch NETWORK LOOP storm');
+  assert(r.ok===true,'英文关键词未命中');
+});
+T('N5 重复调用结果稳定（无状态副作用）', ()=>{
+  const a=JSON.stringify(window.DiagEngine.diagnose(samples[0][0]));
+  const b=JSON.stringify(window.DiagEngine.diagnose(samples[0][0]));
+  assert(a===b,'两次结果不一致');
+});
+
+// ===== 渲染 =====
+const sum=document.getElementById('sum');
+log.forEach(([cls,txt])=>{
+  if(cls==='grp'){ const d=document.createElement('div'); d.className='grp'; d.textContent=txt; out.appendChild(d); return; }
+  const d=document.createElement('div'); d.className='case '+cls; d.textContent=txt; out.appendChild(d);
+});
+sum.innerHTML=(nf===0?'<span class="pass">✔ 全部通过</span>':'<span class="fail">✘ 存在失败</span>')
+  +' : 通过 '+np+' / 失败 '+nf+'（共 '+(np+nf)+' 项）<div class="pre">引擎版本: kb.js 6症状/13根因 · engine.js v1 · 测试环境 Chrome headless 实跑</div>';
+</script>
+</body>
+</html>

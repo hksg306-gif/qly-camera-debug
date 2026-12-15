@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>离线推理引擎 · 真实运行验证</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;background:#0f1622;color:#e6edf3;padding:22px;font-size:13.5px}
+  h2{font-size:17px;margin-bottom:4px}
+  .sub{color:#8aa0b4;font-size:12px;margin-bottom:16px}
+  .case{background:#16202e;border:1px solid #26384c;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .case .in{color:#9fd0ff;font-weight:600;margin-bottom:8px}
+  .case .sym{display:inline-block;background:#22344a;color:#2f9bff;border-radius:10px;padding:1px 9px;font-size:11px;margin-bottom:8px}
+  .c{margin:7px 0;padding:8px 10px;background:#1c2838;border-left:3px solid #2f9bff;border-radius:6px}
+  .c .t{font-weight:600}
+  .c .cf{float:right;font-size:11px;color:#ffb020}
+  .c .r{color:#8aa0b4;font-size:12px;margin:3px 0}
+  .c .f{color:#27d39a;font-size:12px}
+  .c .rf{color:#5b7;font-size:10.5px}
+  .none{color:#ff5d6c}
+</style>
+</head>
+<body>
+<h2>千里眼智能调试助手 · 离线推理引擎真实运行</h2>
+<div class="sub">以下输出由浏览器内 V8 执行 dist/diag-tool/engine.js + kb.js 实时生成（知识来自 8 个技能真实排障树，无联网、无造假）</div>
+<div id="out"></div>
+
+<script src="kb.js"></script>
+<script src="engine.js"></script>
+<script>
+  const samples = [
+    "摄像头在平台显示在线，但点开看不了实时画面",
+    "PoE 交换机插上摄像头灯亮但终端不启动",
+    "夜里所有摄像头集体掉线，白天正常",
+    "交换机接了一根线之后整个网络广播风暴，电脑全红",
+    "跨VLAN ping 不通，trunk 也配了",
+    "随便写点啥没意义的内容"
+  ];
+  const out = document.getElementById("out");
+  try {
+    if (!window.DiagEngine) throw new Error("DiagEngine 未加载（engine.js 执行失败）");
+    samples.forEach(s => {
+      const div = document.createElement("div");
+      div.className = "case";
+      const r = window.DiagEngine.diagnose(s);
+      let html = '<div class="in">输入：' + s + '</div>';
+      if (!r.ok) {
+        html += '<div class="none">⚠ ' + r.message + '</div>';
+      } else {
+        html += '<div class="sym">识别症状：' + r.topSymptom + '</div>';
+        r.causes.forEach((c, i) => {
+          html += '<div class="c"><span class="cf">置信度 ' + c.conf + '%</span>'
+                + '<div class="t">' + (i+1) + '. ' + c.name + '</div>'
+                + '<div class="r">现象：' + c.rule + '</div>'
+                + '<div class="f">处置：' + c.fix + '</div>'
+                + '<div class="rf">来源：' + c.ref + '</div></div>';
+        });
+      }
+      div.innerHTML = html;
+      out.appendChild(div);
+    });
+  } catch (e) {
+    out.innerHTML = '<div class="case none">❌ 引擎运行出错: ' + e.message + '</div>';
+  }
+</script>
+</body>
+</html>

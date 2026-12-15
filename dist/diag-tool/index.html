@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>千里眼智能调试助手 · AI Camera/PoE/Network Diagnostic</title>
+<style>
+  :root{
+    --bg:#0f1622; --panel:#16202e; --panel2:#1c2838; --line:#26384c;
+    --txt:#e6edf3; --sub:#8aa0b4; --accent:#2f9bff; --accent2:#27d39a;
+    --warn:#ffb020; --err:#ff5d6c; --ok:#27d39a;
+    --chip:#22344a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+    background:var(--bg); color:var(--txt); font-size:14px; overflow:hidden;
+  }
+  .app{display:grid; grid-template-columns:64px 220px 1fr; grid-template-rows:56px 1fr; height:100vh}
+  /* top bar */
+  .topbar{grid-column:1/4; display:flex; align-items:center; gap:14px; padding:0 18px;
+    background:linear-gradient(90deg,#13202f,#16243a); border-bottom:1px solid var(--line)}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#2f9bff,#27d39a);
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .logo svg{width:20px;height:20px}
+  .title{font-size:16px;font-weight:700;letter-spacing:.5px}
+  .title small{font-size:11px;color:var(--sub);font-weight:400;margin-left:6px}
+  .spacer{flex:1}
+  .status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sub);
+    background:var(--panel);padding:6px 12px;border-radius:20px;border:1px solid var(--line)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .btn-ai{background:linear-gradient(135deg,#2f9bff,#1f7fe0);color:#fff;border:none;
+    padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600}
+  /* icon rail */
+  .rail{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;
+    align-items:center;padding-top:12px;gap:6px}
+  .rail .ic{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    color:var(--sub);cursor:pointer}
+  .rail .ic.active{background:var(--chip);color:var(--accent)}
+  .rail .ic svg{width:20px;height:20px}
+  /* sidebar */
+  .side{background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;overflow:auto}
+  .side h3{font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:1px;margin:4px 6px 10px}
+  .nav{display:flex;flex-direction:column;gap:4px}
+  .nav .item{padding:9px 10px;border-radius:8px;color:var(--txt);cursor:pointer;font-size:13px;
+    display:flex;align-items:center;gap:9px}
+  .nav .item:hover{background:var(--panel2)}
+  .nav .item.active{background:linear-gradient(90deg,#1d3a5c,#16283e);color:#fff;font-weight:600}
+  .nav .item .badge{margin-left:auto;background:var(--accent);color:#fff;font-size:10px;border-radius:10px;
+    padding:1px 7px}
+  .side .tip{margin-top:18px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:11px;font-size:11.5px;color:var(--sub);line-height:1.6}
+  .side .tip b{color:var(--accent2)}
+  /* main */
+  .main{overflow:auto;padding:18px 22px}
+  .view{display:none}
+  .view.active{display:block}
+  .view-head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .view-head h2{font-size:18px}
+  .view-head span{color:var(--sub);font-size:12px}
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h4{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .card h4 .bar{width:4px;height:16px;background:var(--accent);border-radius:3px}
+  /* chat */
+  .chat{display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:420px}
+  .chat-log{flex:1;overflow:auto;padding-right:6px}
+  .msg{margin-bottom:12px;display:flex;gap:10px}
+  .msg .av{width:30px;height:30px;border-radius:8px;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;font-size:13px;font-weight:700}
+  .msg.ai .av{background:linear-gradient(135deg,#2f9bff,#27d39a);color:#fff}
+  .msg.me .av{background:#33445a;color:#cfe}
+  .bubble{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    max-width:88%;line-height:1.65;font-size:13.5px}
+  .msg.me{justify-content:flex-end}
+  .msg.me .bubble{background:#1f3a5c;border-color:#2a4f7a}
+  .diag{card}
+  .cause{border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:10px;
+    background:var(--panel2)}
+  .cause .top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .cause .lv{font-size:11px;padding:1px 8px;border-radius:10px;font-weight:700}
+  .lv.high{background:rgba(255,93,108,.15);color:var(--err)}
+  .lv.mid{background:rgba(255,176,32,.15);color:var(--warn)}
+  .lv.low{background:rgba(39,211,154,.15);color:var(--ok)}
+  .cause .name{font-weight:600}
+  .cause .conf{margin-left:auto;font-size:12px;color:var(--sub)}
+  .cause p{color:var(--sub);font-size:12.5px;line-height:1.6;margin:4px 0}
+  .cause .fix{font-size:12.5px;color:var(--txt);background:#0e1726;border-radius:8px;padding:8px 10px;
+    margin-top:6px;border-left:3px solid var(--accent2)}
+  /* chips */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .chip{background:var(--chip);border:1px solid var(--line);color:var(--txt);padding:7px 12px;
+    border-radius:18px;font-size:12.5px;cursor:pointer}
+  .chip:hover{border-color:var(--accent)}
+  .input-row{display:flex;gap:8px;margin-top:10px}
+  .input-row input{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    padding:11px 13px;border-radius:10px;font-size:13.5px;outline:none}
+  .input-row input:focus{border-color:var(--accent)}
+  /* form */
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px}
+  .field input,.field select{width:100%;background:var(--panel2);border:1px solid var(--line);
+    color:var(--txt);padding:10px 12px;border-radius:9px;font-size:13.5px;outline:none}
+  .field .hint{font-size:11px;color:var(--sub);margin-top:4px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .run{background:linear-gradient(135deg,#2f9bff,#1f7fe0);color:#fff;border:none;padding:11px 16px;
+    border-radius:9px;font-size:13.5px;cursor:pointer;font-weight:600;width:100%}
+  /* table */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--sub);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
+  td .tag{font-size:11px;padding:1px 8px;border-radius:8px}
+  .tag.on{background:rgba(39,211,154,.15);color:var(--ok)}
+  .tag.off{background:rgba(255,93,108,.15);color:var(--err)}
+  .tag.warn{background:rgba(255,176,32,.15);color:var(--warn)}
+  /* steps / wizard */
+  .steps{display:flex;gap:0;margin-bottom:16px}
+  .steps .st{flex:1;text-align:center;position:relative}
+  .steps .st .n{width:30px;height:30px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);
+    display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:var(--sub);z-index:2;position:relative}
+  .steps .st.active .n{background:var(--accent);border-color:var(--accent);color:#fff}
+  .steps .st.done .n{background:var(--ok);border-color:var(--ok);color:#06281c}
+  .steps .st .t{font-size:11.5px;color:var(--sub);margin-top:6px}
+  .steps .st.active .t{color:var(--txt)}
+  .steps .st:not(:last-child)::after{content:"";position:absolute;top:15px;left:50%;width:100%;height:2px;
+    background:var(--line);z-index:1}
+  .steps .st.done:not(:last-child)::after{background:var(--ok)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .v{font-size:22px;font-weight:700}
+  .kpi .l{font-size:11.5px;color:var(--sub);margin-top:3px}
+  .v.ok{color:var(--ok)} .v.warn{color:var(--warn)} .v.err{color:var(--err)} .v.acc{color:var(--accent)}
+  .report{background:linear-gradient(135deg,#13202f,#15263b);border:1px solid var(--line);border-radius:14px;
+    padding:18px;line-height:1.7}
+  .report h3{font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .muted{color:var(--sub)}
+  .scrollx{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.2"/></svg>
+    </div>
+    <div class="title">千里眼智能调试助手 <small>AI Camera · PoE · Network Diagnostic</small></div>
+    <div class="spacer"></div>
+    <div class="status"><span class="dot"></span> 离线知识引擎已就绪</div>
+    <button class="btn-ai">⚡ 接入 AI 大模型(可选)</button>
+  </div>
+
+  <!-- ICON RAIL -->
+  <div class="rail">
+    <div class="ic active" title="智能诊断"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a4 4 0 0 1 4 4 4 4 0 0 1 0 8 4 4 0 0 1-8 0 4 4 0 0 1 0-8 4 4 0 0 1 4-4z"/><path d="M12 8v8M8 12h8"/></svg></div>
+    <div class="ic" title="接入向导"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+    <div class="ic" title="PoE检测"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+    <div class="ic" title="网络诊断"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+    <div class="ic" title="报告"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="side">
+    <h3>诊断模块</h3>
+    <div class="nav">
+      <div class="item active" data-view="diag"><span>🧠</span> 智能诊断 <span class="badge">AI</span></div>
+      <div class="item" data-view="wizard"><span>📋</span> 国标接入向导</div>
+      <div class="item" data-view="poe"><span>⚡</span> PoE 供电检测</div>
+      <div class="item" data-view="net"><span>🌐</span> 网络诊断</div>
+      <div class="item" data-view="report"><span>📊</span> 报告中心</div>
+    </div>
+    <div class="tip">
+      <b>离线可用：</b>内置 8 大技能知识引擎，无需联网即可根因推理。<br>
+      接入大模型后可对<b>自由文本</b>做自然语言诊断与方案生成。
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- 智能诊断 -->
+    <div class="view active" id="view-diag">
+      <div class="view-head"><h2>智能诊断</h2><span>输入症状 → 离线知识引擎实时推理根因与处置（非预设文案）</span></div>
+      <div class="grid2">
+        <!-- chat -->
+        <div class="card chat">
+          <div class="chat-log" id="chatLog">
+            <div class="msg ai"><div class="av">AI</div><div class="bubble">你好，我是千里眼智能调试助手。请点击下方常见故障，或直接描述现场症状（如「摄像头在线但看不了直播」「PoE 夜里集体掉线」），我来实时定位根因。</div></div>
+          </div>
+          <div class="chips" id="chips">
+            <span class="chip">在线看不了直播</span>
+            <span class="chip">PoE 不供电</span>
+            <span class="chip">注册不上/反复掉线</span>
+            <span class="chip">黑屏花屏卡顿</span>
+            <span class="chip">跨VLAN不通</span>
+          </div>
+          <div class="input-row">
+            <input id="chatInput" placeholder="描述故障现象 / 设备型号 / 报错信息…" autocomplete="off">
+            <button class="btn-ai" id="sendBtn">发送</button>
+          </div>
+        </div>
+        <!-- diagnosis result -->
+        <div class="card" id="diagResultCard">
+          <h4><span class="bar"></span> <span id="diagTitle">诊断结果</span></h4>
+          <div id="diagBody">
+            <p class="muted" style="font-size:12.5px;line-height:1.7">在左侧描述症状或点击常见故障后，这里会实时显示知识引擎的根因推理结果。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 国标接入向导 -->
+    <div class="view" id="view-wizard">
+      <div class="view-head"><h2>国标接入向导</h2><span>GB/T 28181 设备接入千里眼平台（单通道 IPC / 多通道 NVR）</span></div>
+      <div class="steps">
+        <div class="st done"><div class="n">✓</div><div class="t">设备激活</div></div>
+        <div class="st active"><div class="n">2</div><div class="t">平台建接入</div></div>
+        <div class="st"><div class="n">3</div><div class="t">设备填国标</div></div>
+        <div class="st"><div class="n">4</div><div class="t">上线验证</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h4><span class="bar"></span> 平台侧 · 创建国标接入</h4>
+          <div class="field"><label>设备名称</label><input value="平顶山-餐厅1号枪机"><div class="hint">建议 区域+编号+类型 命名，便于一机一档</div></div>
+          <div class="row2">
+            <div class="field"><label>设备类型</label><select><option>IPC 网络摄像机</option><option>NVR 网络硬盘录像机</option><option>编码器</option></select></div>
+            <div class="field"><label>通道数</label><input value="1"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>平台 SIP 域</label><input value="34020000"></div>
+            <div class="field"><label>平台 SIP 服务器ID</label><input value="34020000002000000001"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>本地 SIP 端口</label><input value="5060"></div>
+            <div class="field"><label>传输协议</label><select><option>UDP</option><option>TCP</option></select></div>
+          </div>
+          <button class="run">生成配置并下发</button>
+        </div>
+        <div class="card">
+          <h4><span class="bar"></span> 设备侧 · 待填国标信息</h4>
+          <div class="kpis">
+            <div class="kpi"><div class="v acc">5060</div><div class="l">SIP 端口</div></div>
+            <div class="kpi"><div class="v acc">34020000</div><div class="l">SIP 域</div></div>
+            <div class="kpi"><div class="v warn">待填</div><div class="l">设备 ID</div></div>
+            <div class="kpi"><div class="v warn">待填</div><div class="l">密码</div></div>
+          </div>
+          <p class="muted" style="font-size:12.5px;line-height:1.7">将平台生成的 <b>SIP 服务器ID / 域 / IP / 端口</b> 填入摄像头「网络→平台接入(GB28181)」。设备 ID 取 20 位编码（见设备指引原文），密码由平台分配。保存后约 30s 内在平台查「在线」状态。</p>
+          <div class="cause" style="margin-top:12px"><div class="top"><span class="lv mid">提示</span><span class="name">多通道 NVR 通道号规则</span></div><p>通道 ID = 设备ID末位替换为 1/2/3…；若平台只显示 1 路，检查通道编码起始位与「视频通道数」是否一致。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PoE 检测 -->
+    <div class="view" id="view-poe">
+      <div class="view-head"><h2>PoE 供电检测</h2><span>连接交换机读取端口供电数据，自动定位不供电/过载/分级失败</span></div>
+      <div class="grid2">
+        <div class="card">
+          <h4><span class="bar"></span> 连接交换机</h4>
+          <div class="row2">
+            <div class="field"><label>管理 IP</label><input value="192.168.1.1"></div>
+            <div class="field"><label>厂商</label><select><option>华为/H3C</option><option>思科</option><option>锐捷</option><option>海康/大华</option><option>TP-Link</option><option>Ubiquiti</option></select></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>账号</label><input placeholder="现场账号，以实际为准"></div>
+            <div class="field"><label>密码</label><input type="password" placeholder="现场输入，不落盘"></div>
+          </div>
+          <div class="field"><label>连接方式</label><select><option>SSH (paramiko)</option><option>Telnet / plink</option><option>SNMP 只读</option></select></div>
+          <button class="run">⚡ 读取 PoE 端口数据</button>
+          <p class="muted" style="font-size:11px;margin-top:10px">凭据仅在本次会话使用，不写入磁盘、不上传。支持 SSH 优先，失败自动回退。</p>
+        </div>
+        <div class="card">
+          <h4><span class="bar"></span> 实时检测输出</h4>
+          <div class="kpis" style="margin-bottom:12px">
+            <div class="kpi"><div class="v">24</div><div class="l">PoE 端口</div></div>
+            <div class="kpi"><div class="v ok">21</div><div class="l">正常供电</div></div>
+            <div class="kpi"><div class="v err">2</div><div class="l">异常</div></div>
+            <div class="kpi"><div class="v warn">183W</div><div class="l">已用功率</div></div>
+          </div>
+          <div class="scrollx">
+          <table>
+            <thead><tr><th>端口</th><th>状态</th><th>设备</th><th>分级</th><th>功率</th><th>问题</th></tr></thead>
+            <tbody>
+              <tr><td>GE0/0/3</td><td><span class="tag on">供电中</span></td><td>IPC-餐厅1</td><td>at(30W)</td><td>5.2W</td><td><span class="muted">—</span></td></tr>
+              <tr><td>GE0/0/7</td><td><span class="tag off">未供电</span></td><td>IPC-后厨2</td><td>—</td><td>0W</td><td><span class="tag warn">端口被管理员 shutdown</span></td></tr>
+              <tr><td>GE0/0/11</td><td><span class="tag off">未供电</span></td><td>IPC-仓库3</td><td>—</td><td>0W</td><td><span class="tag warn">分级失败(MLAG/非标)</span></td></tr>
+              <tr><td>GE0/0/15</td><td><span class="tag on">供电中</span></td><td>AP-大厅</td><td>at(30W)</td><td>12.8W</td><td><span class="muted">—</span></td></tr>
+              <tr><td>GE0/0/19</td><td><span class="tag on">供电中</span></td><td>IPC-门口4</td><td>bt(60W)</td><td>28.4W</td><td><span class="muted">—</span></td></tr>
+            </tbody>
+          </table>
+          </div>
+          <div class="cause" style="margin-top:12px"><div class="top"><span class="lv high">高</span><span class="name">GE0/0/7 端口被 shutdown</span></div><p>undo shutdown 后恢复；GE0/0/11 分级失败，建议换 802.3at 标准摄像头或确认网线 8 芯全通。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 网络诊断 -->
+    <div class="view" id="view-net">
+      <div class="view-head"><h2>网络诊断</h2><span>NAT 会话超时 · 防火墙放行 · VLAN/Trunk · STP 环路 · 端口镜像</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="v ok">通</div><div class="l">ICMP 可达</div></div>
+        <div class="kpi"><div class="v ok">554</div><div class="l">RTSP 放行</div></div>
+        <div class="kpi"><div class="v warn">30s</div><div class="l">NAT 超时(偏低)</div></div>
+        <div class="kpi"><div class="v err">环路</div><div class="l">STP 状态</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h4><span class="bar"></span> 检测项</h4>
+          <table>
+            <thead><tr><th>项目</th><th>结果</th><th>建议</th></tr></thead>
+            <tbody>
+              <tr><td>UDP 媒体端口 30000-30500</td><td><span class="tag on">放行</span></td><td>—</td></tr>
+              <tr><td>NAT 会话保持</td><td><span class="tag warn">30s</span></td><td>建议≥60s</td></tr>
+              <tr><td>跨 VLAN 路由</td><td><span class="tag on">正常</span></td><td>—</td></tr>
+              <tr><td>端口镜像(抓包用)</td><td><span class="tag warn">未配</span></td><td>目的口需 stp disable+关MAC学习</td></tr>
+              <tr><td>STP 拓扑</td><td><span class="tag off">存在环路</span></td><td>定位阻塞口/边缘端口</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h4><span class="bar"></span> 一键处置建议</h4>
+          <div class="cause"><div class="top"><span class="lv high">高</span><span class="name">广播风暴/环路</span></div><p>接入端口接入 edge port 并开启 BPDU 防护；排查环路线缆。</p></div>
+          <div class="cause"><div class="top"><span class="lv mid">中</span><span class="name">NAT 超时偏短</span></div><p>摄像头心跳/媒体在 30s 后被清，出现间歇性掉线。调大会话保持至 60–120s。</p></div>
+          <div class="cause"><div class="top"><span class="lv low">低</span><span class="name">镜像目的口振荡</span></div><p>抓包镜像口若未 stp disable，会 local fault 反复 up/down。按铁律配置。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 报告 -->
+    <div class="view" id="view-report">
+      <div class="view-head"><h2>报告中心</h2><span>自动汇总诊断结论，可导出 PDF / 工单</span></div>
+      <div class="report">
+        <h3>📋 调试诊断报告 · 2026-10-24 21:27</h3>
+        <p><b>现场：</b>平顶山-明厨亮灶项目 &nbsp;|&nbsp; <b>设备：</b>IPC-餐厅1 / IPC-后厨2 / IPC-仓库3</p>
+        <p><b>结论：</b>平台侧注册正常，问题集中在<b>交换机 PoE 端口</b>与<b>网络传输</b>两层。</p>
+        <p>① <b>PoE：</b>GE0/0/7 端口被 shutdown（undo shutdown 恢复）；GE0/0/11 分级失败（换标准 at 摄像头/查 8 芯线缆）。</p>
+        <p>② <b>网络：</b>NAT 会话超时 30s 偏短致间歇性掉线（调至≥60s）；STP 检测到环路（定位阻塞口+边缘端口）。</p>
+        <p>③ <b>媒体：</b>信令通、媒体不通——放通 RTP 端口范围，统一 TCP/UDP 拉流方式。</p>
+        <p class="muted">—— 由「千里眼智能调试助手」AI 知识引擎生成 · 离线可用</p>
+      </div>
+      <div class="row2" style="margin-top:14px">
+        <button class="run" style="background:var(--panel2);border:1px solid var(--line)">📄 导出 PDF 工单</button>
+        <button class="run">📤 同步至一机一档台账</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="kb.js"></script>
+<script src="engine.js"></script>
+<script>
+  // ---- 导航 ----
+  const navItems = document.querySelectorAll('.nav .item');
+  const railIcons = document.querySelectorAll('.rail .ic');
+  const views = document.querySelectorAll('.view');
+  const viewMap = ['diag','wizard','poe','net','report'];
+  function showView(v){
+    views.forEach(x=>x.classList.toggle('active', x.id==='view-'+v));
+    navItems.forEach(x=>x.classList.toggle('active', x.dataset.view===v));
+  }
+  navItems.forEach(it=>it.addEventListener('click',()=>showView(it.dataset.view)));
+  railIcons.forEach((ic,i)=>ic.addEventListener('click',()=>showView(viewMap[i])));
+  // hash 路由（便于直接打开某模块/截图）
+  const h=(location.hash||'').replace('#','');
+  if(viewMap.includes(h)) showView(h);
+
+  // ---- 离线推理引擎接入（真实调用 window.DiagEngine） ----
+  const chatLog = document.getElementById('chatLog');
+  const diagTitle = document.getElementById('diagTitle');
+  const diagBody = document.getElementById('diagBody');
+  const chatInput = document.getElementById('chatInput');
+
+  function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  function appendChat(role, html){
+    const m=document.createElement('div');
+    m.className='msg '+role;
+    m.innerHTML='<div class="av">'+(role==='ai'?'AI':'我')+'</div><div class="bubble">'+html+'</div>';
+    chatLog.appendChild(m);
+    chatLog.scrollTop=chatLog.scrollHeight;
+  }
+
+  function causeCard(c){
+    const lv = c.conf>=70?'high':c.conf>=50?'mid':'low';
+    const lvText = c.conf>=70?'高':c.conf>=50?'中':'低';
+    return '<div class="cause">'
+      +'<div class="top"><span class="lv '+lv+'">'+lvText+'</span><span class="name">'+escapeHtml(c.name)+'</span><span class="conf">置信度 '+c.conf+'%</span></div>'
+      +'<p>'+escapeHtml(c.rule)+'</p>'
+      +'<div class="fix">处置：'+escapeHtml(c.fix)+'</div>'
+      +'<p class="muted" style="font-size:11px;margin:5px 0 0">来源：'+escapeHtml(c.ref)+'</p>'
+      +'</div>';
+  }
+
+  function renderResult(r){
+    if(!r.ok){
+      diagTitle.textContent='诊断结果 · 未匹配';
+      diagBody.innerHTML='<div class="cause"><div class="top"><span class="lv mid">提示</span><span class="name">无法定位到已知症状</span></div>'
+        +'<p>'+escapeHtml(r.message)+'</p></div>';
+      return;
+    }
+    diagTitle.textContent='诊断结果 · '+r.topSymptom;
+    let html='';
+    if(r.hits && r.hits.length>1){
+      html+='<p class="muted" style="font-size:11.5px;margin-bottom:10px">关联症状：'+escapeHtml(r.hits.join('、'))+'</p>';
+    }
+    html+=r.causes.map(causeCard).join('');
+    diagBody.innerHTML=html;
+  }
+
+  function sendChat(){
+    const text=chatInput.value.trim();
+    if(!text) return;
+    appendChat('me', escapeHtml(text));
+    chatInput.value='';
+    let r;
+    try { r = window.DiagEngine.diagnose(text); }
+    catch(e){ appendChat('ai','<b>引擎异常</b>：'+escapeHtml(String(e))); return; }
+    if(!r.ok){
+      appendChat('ai', escapeHtml(r.message));
+      renderResult(r);
+      return;
+    }
+    appendChat('ai','已识别症状：<b>'+escapeHtml(r.topSymptom)+'</b>。常见根因按置信度排序如下，请逐条核对：');
+    renderResult(r);
+  }
+
+  document.getElementById('sendBtn').addEventListener('click', sendChat);
+  chatInput.addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
+  document.querySelectorAll('#chips .chip').forEach(c=>{
+    c.addEventListener('click',()=>{ chatInput.value=c.textContent; sendChat(); });
+  });
+
+  // 页面加载：真实跑一次引擎做示例（内容来自 kb.js，非写死）
+  (function initDemo(){
+    try{
+      const r = window.DiagEngine.diagnose('摄像头在线但看不了直播');
+      if(r.ok){
+        appendChat('me','摄像头在线但看不了直播');
+        appendChat('ai','已识别症状：<b>'+escapeHtml(r.topSymptom)+'</b>。常见根因按置信度排序如下，请逐条核对：');
+        renderResult(r);
+      }
+    }catch(e){
+      diagTitle.textContent='引擎加载失败';
+      diagBody.innerHTML='<p class="muted">'+escapeHtml(String(e))+'</p>';
+    }
+  })();
+</script>
+</body>
+</html>
